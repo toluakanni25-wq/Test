@@ -1,0 +1,58 @@
+name: Render Blocky Short
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version number (new every run)"
+        default: "1"
+      comp:
+        default: "BlockyTestSub"
+      frames:
+        description: "Frame range a-b (blank = whole film)"
+        default: "0-89"
+      name:
+        default: "v"
+
+jobs:
+  render:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 345
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unzip project
+        run: unzip -q blocky-shorts-github.zip
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: blocky/package-lock.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: System packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg libnss3 libdbus-1-3 libatk1.0-0 libgbm-dev \
+            libasound2t64 libxrandr2 libxkbcommon-dev libxfixes3 libxcomposite1 \
+            libxdamage1 libatk-bridge2.0-0 libpango-1.0-0 libcairo2 libcups2
+          python -m pip install numpy pillow
+      - run: npm ci
+        working-directory: blocky
+      - name: Render (CPU WebGL)
+        working-directory: blocky
+        env:
+          GL: swangle
+          CONC: "3"
+          NAME: ${{ inputs.name }}
+        run: |
+          bash render.sh "${{ inputs.version }}" "${{ inputs.comp }}" "${{ inputs.frames }}" \
+            > render_log.txt 2>&1 || { tail -50 render_log.txt; exit 1; }
+          tail -30 render_log.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ inputs.name }}${{ inputs.version }}
+          path: |
+            blocky/out/renders/*
+            blocky/render_log.txt
