@@ -20,8 +20,13 @@ jobs:
     timeout-minutes: 345
     steps:
       - uses: actions/checkout@v4
-      - name: Unzip project
-        run: unzip -q blocky-shorts-github.zip
+            - name: Unzip project
+        run: |
+          ls -la
+          z=$(find . -maxdepth 2 -name '*.zip' | head -1)
+          echo "Using: $z"
+          unzip -q -o "$z"
+        
       - uses: actions/setup-node@v4
         with:
           node-version: 22
